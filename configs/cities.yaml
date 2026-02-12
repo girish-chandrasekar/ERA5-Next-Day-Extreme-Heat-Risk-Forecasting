@@ -1,0 +1,13 @@
+# Eastern Australian capital city bounding boxes.
+# ERA5 area format: [north, west, south, east]
+cities:
+  - label: Brisbane
+    area: [-27.20, 152.80, -27.70, 153.30]
+  - label: Sydney
+    area: [-33.60, 150.80, -34.20, 151.40]
+  - label: Canberra
+    area: [-35.10, 148.85, -35.55, 149.35]
+  - label: Melbourne
+    area: [-37.50, 144.50, -38.30, 145.50]
+  - label: Hobart
+    area: [-42.70, 146.95, -43.20, 147.55]
