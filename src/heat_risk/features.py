@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 import numpy as np
 import pandas as pd
@@ -18,12 +20,12 @@ def city_key_from_label(label: str) -> str:
 
 
 def find_city_files(raw_dir: Path, city_keys: list[str]) -> tuple[dict[str, list[Path]], list[str]]:
-    """Find ERA5 files per city key and report missing cities."""
+    """Find ERA5 city-year files per city key and report missing cities."""
     by_city: dict[str, list[Path]] = {}
     missing: list[str] = []
 
     for city_key in city_keys:
-        matches = sorted(raw_dir.glob(f"era5_{city_key}_*_warm_season.nc"))
+        matches = sorted(raw_dir.glob(f"era5_{city_key}_[0-9][0-9][0-9][0-9]*_warm_season.nc"))
         if not matches:
             missing.append(city_key)
             continue
@@ -32,21 +34,58 @@ def find_city_files(raw_dir: Path, city_keys: list[str]) -> tuple[dict[str, list
     return by_city, missing
 
 
-def _hourly_city_series(nc_path: Path) -> pd.DataFrame:
-    """Read one NetCDF file and return hourly city-aggregated weather rows."""
-    with xr.open_dataset(nc_path) as ds:
-        missing_vars = [v for v in REQUIRED_VARS if v not in ds.data_vars]
-        if missing_vars:
-            raise ValueError(f"{nc_path} missing required ERA5 variable(s): {', '.join(missing_vars)}")
+def _looks_like_zip(path: Path) -> bool:
+    """Detect zip payload by magic bytes."""
+    with path.open("rb") as f:
+        sig = f.read(4)
+    return sig == b"PK\x03\x04"
 
-        df = ds[REQUIRED_VARS].to_dataframe().reset_index()
 
+def _to_hourly_df_from_dataset(ds: xr.Dataset, source: Path) -> pd.DataFrame:
+    """Convert an opened dataset into an hourly city-aggregated dataframe."""
+    if "time" not in ds.coords and "time" not in ds.dims and "valid_time" in ds.coords:
+        ds = ds.rename({"valid_time": "time"})
+
+    missing_vars = [v for v in REQUIRED_VARS if v not in ds.data_vars]
+    if missing_vars:
+        raise ValueError(f"{source} missing required ERA5 variable(s): {', '.join(missing_vars)}")
+
+    df = ds[REQUIRED_VARS].to_dataframe().reset_index()
     if "time" not in df.columns:
-        raise ValueError(f"{nc_path} does not contain a 'time' dimension")
+        raise ValueError(f"{source} does not contain a 'time' dimension")
 
     hourly = df.groupby("time", as_index=False)[REQUIRED_VARS].mean(numeric_only=True)
     hourly["wind10"] = np.sqrt(hourly["u10"] ** 2 + hourly["v10"] ** 2)
     return hourly
+
+
+def _hourly_city_series(nc_path: Path) -> pd.DataFrame:
+    """Read one NetCDF file and return hourly city-aggregated weather rows."""
+    if not _looks_like_zip(nc_path):
+        with xr.open_dataset(nc_path, engine="netcdf4") as ds:
+            return _to_hourly_df_from_dataset(ds, source=nc_path)
+
+    # CDS may return a zip containing multiple NetCDF files (e.g., instant + accum streams).
+    with TemporaryDirectory() as tmpdir:
+        tmp_path = Path(tmpdir)
+        with ZipFile(nc_path, "r") as zf:
+            members = [m for m in zf.namelist() if m.lower().endswith(".nc")]
+            if not members:
+                raise ValueError(f"{nc_path} is a zip archive but contains no .nc files")
+            zf.extractall(path=tmp_path, members=members)
+
+        datasets: list[xr.Dataset] = []
+        try:
+            for member in members:
+                datasets.append(xr.open_dataset(tmp_path / member, engine="netcdf4"))
+            merged = xr.merge(datasets, compat="override", combine_attrs="drop_conflicts")
+            try:
+                return _to_hourly_df_from_dataset(merged, source=nc_path)
+            finally:
+                merged.close()
+        finally:
+            for ds in datasets:
+                ds.close()
 
 
 def _daily_from_hourly(hourly: pd.DataFrame, city_key: str) -> pd.DataFrame:
@@ -75,7 +114,7 @@ def _daily_from_hourly(hourly: pd.DataFrame, city_key: str) -> pd.DataFrame:
 
 
 def _add_lags_and_targets(df: pd.DataFrame) -> pd.DataFrame:
-    """Add lag features and next-day targets by city."""
+    """Add lag features and next-day regression target by city."""
     out = df.sort_values(["city", "date"]).copy()
 
     out["t2m_max_lag1"] = out.groupby("city")["t2m_max"].shift(1)
@@ -84,10 +123,6 @@ def _add_lags_and_targets(df: pd.DataFrame) -> pd.DataFrame:
     out["wind10_mean_lag1"] = out.groupby("city")["wind10_mean"].shift(1)
 
     out["next_day_t2m_max"] = out.groupby("city")["t2m_max"].shift(-1)
-
-    # Placeholder: 95th percentile is computed from full city history for now.
-    city_p95 = out.groupby("city")["t2m_max"].transform(lambda s: float(s.quantile(0.95)))
-    out["extreme_heat_next_day"] = (out["next_day_t2m_max"] >= city_p95).astype("Int64")
 
     # Drop rows without a next-day target (last date per city).
     out = out[out["next_day_t2m_max"].notna()].reset_index(drop=True)

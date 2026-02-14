@@ -17,6 +17,7 @@ data/raw/**
 data/processed/**
 !data/raw/.gitkeep
 !data/processed/.gitkeep
+scripts/cds_era5_standalone_download.py
 
 # OS/IDE
 .DS_Store
