@@ -1,5 +1,7 @@
-# Sydney-only bounding box.
+# Sydney + Brisbane bounding boxes.
 # ERA5 area format: [north, west, south, east]
 cities:
+  - label: Brisbane
+    area: [-27.20, 152.80, -27.70, 153.30]
   - label: Sydney
     area: [-33.60, 150.80, -34.20, 151.40]
