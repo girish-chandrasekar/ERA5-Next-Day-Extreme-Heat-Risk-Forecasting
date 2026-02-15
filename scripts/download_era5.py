@@ -12,7 +12,7 @@ RAW_DIR = Path("data/raw")
 DATASET = "reanalysis-era5-single-levels"
 PRODUCT_TYPE = "reanalysis"
 FILE_FORMAT = "netcdf"
-YEARS = [2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
+YEARS = [2023, 2024, 2025]
 TIMES = [f"{h:02d}:00" for h in range(24)]
 VARIABLES = [
     "2m_temperature",
@@ -28,7 +28,7 @@ VARIABLES = [
 CITIES = [
     {"label": "Brisbane", "city_key": "brisbane", "area": [-27.20, 152.80, -27.70, 153.30]},
 #    {"label": "Melbourne", "city_key": "melbourne", "area": [-37.50, 144.50, -38.30, 145.50]},
-    {"label": "Sydney", "city_key": "sydney", "area": [-33.60, 150.80, -34.20, 151.40]},
+#    {"label": "Sydney", "city_key": "sydney", "area": [-33.60, 150.80, -34.20, 151.40]},
 ]
 
 # two downloads per year: Jan-Mar and Nov-Dec

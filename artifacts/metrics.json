@@ -1,0 +1,94 @@
+{
+  "config": {
+    "target": "extreme_heat_next_day",
+    "train_range": [
+      "2005-01-01",
+      "2021-12-31"
+    ],
+    "val_range": [
+      "2022-01-01",
+      "2023-12-31"
+    ],
+    "test_range": [
+      "2024-01-01",
+      "2025-12-31"
+    ],
+    "scale_pos_weight_train": 18.875968992248062,
+    "n_features": 26
+  },
+  "data_rows": {
+    "after_drop_missing": 5882,
+    "train": 5128,
+    "val": 452,
+    "test": 302,
+    "train_positive_rate": 0.05031201248049922,
+    "val_positive_rate": 0.022123893805309734,
+    "test_positive_rate": 0.059602649006622516
+  },
+  "artifacts": {
+    "thresholds_csv": "artifacts/thresholds.csv",
+    "metrics_json": "artifacts/metrics.json"
+  },
+  "models": {
+    "lightgbm": {
+      "model_path": "artifacts/lgbm_classifier.pkl",
+      "calibration_plot": "reports/figures/calibration_lgbm.png",
+      "feature_importance_plot": "reports/figures/fi_lgbm.png",
+      "shap_plot": "reports/figures/shap_lgbm.png",
+      "shap_note": null,
+      "decision_threshold": 0.07344265478808573,
+      "val_metrics": {
+        "pr_auc": 0.043337288255203,
+        "roc_auc": 0.6109728506787331,
+        "brier_score": 0.02246576244318327,
+        "precision": 0.07142857142857142,
+        "recall": 0.4,
+        "f1": 0.12121212121212122,
+        "positive_rate": 0.022123893805309734,
+        "n_samples": 452
+      },
+      "test_metrics": {
+        "pr_auc": 0.2850149631629051,
+        "roc_auc": 0.8349960876369327,
+        "brier_score": 0.0539823525040117,
+        "precision": 0.2857142857142857,
+        "recall": 0.7777777777777778,
+        "f1": 0.417910447761194,
+        "positive_rate": 0.059602649006622516,
+        "n_samples": 302
+      },
+      "best_iteration": 1,
+      "model_name": "lightgbm"
+    },
+    "xgboost": {
+      "model_path": "artifacts/xgb_classifier.pkl",
+      "calibration_plot": "reports/figures/calibration_xgb.png",
+      "feature_importance_plot": "reports/figures/fi_xgb.png",
+      "shap_plot": "reports/figures/shap_xgb.png",
+      "shap_note": null,
+      "decision_threshold": 0.41369596123695374,
+      "val_metrics": {
+        "pr_auc": 0.14782755591232527,
+        "roc_auc": 0.8563348416289592,
+        "brier_score": 0.02613707259297371,
+        "precision": 0.3333333333333333,
+        "recall": 0.3,
+        "f1": 0.3157894736842105,
+        "positive_rate": 0.022123893805309734,
+        "n_samples": 452
+      },
+      "test_metrics": {
+        "pr_auc": 0.44694484300790877,
+        "roc_auc": 0.8841940532081377,
+        "brier_score": 0.04882027208805084,
+        "precision": 0.42857142857142855,
+        "recall": 0.3333333333333333,
+        "f1": 0.375,
+        "positive_rate": 0.059602649006622516,
+        "n_samples": 302
+      },
+      "best_iteration": -1,
+      "model_name": "xgboost"
+    }
+  }
+}
