@@ -2,11 +2,11 @@
 
 This workspace keeps:
 - `scripts/download_era5.py` to download hourly ERA5 warm-season data.
-- `scripts/engineer_daily_features.py` to convert hourly ERA5 to one row per city-day, add lag/rolling/calendar features, and define the next-day extreme-heat label.
+- `scripts/engineer_daily_features.py` to convert hourly ERA5 to one row per city-day and add lag/rolling/calendar features plus `next_day_t2m_max`.
 - `scripts/make_visualizations.py` to generate core sanity-check charts from the daily table.
-- `scripts/train_models.py` to build a leakage-safe forecasting dataset, train LightGBM + XGBoost, evaluate, and save artifacts.
-- `scripts/model_evaluation.py` with evaluation metrics and calibration/feature-importance plotting helpers.
-- `scripts/shap_utils.py` with SHAP plotting helpers.
+- `modeling/train.py` to build a leakage-safe forecasting dataset, train LightGBM + XGBoost, evaluate, and save artifacts.
+- `modeling/models.py` with evaluation metrics and calibration/feature-importance plotting helpers.
+- `modeling/shap.py` with SHAP plotting helpers.
 - `data/raw/` for NetCDF inputs.
 
 ## Data pattern expected
@@ -16,7 +16,6 @@ Raw files are expected under:
 ## What `engineer_daily_features.py` creates
 Output files:
 - `data/processed/daily_city_features.csv` (default output)
-- `data/processed/city_heat_thresholds.csv`
 
 Feature logic:
 - Daily aggregations from hourly ERA5:
@@ -34,26 +33,35 @@ Feature logic:
   - `t2m_max_roll3_mean`, `t2m_max_roll7_mean`, `soil1_mean_roll7_mean`
 - Calendar features:
   - `month`, `day_of_year`
-- Target and label:
+- Target helper column:
   - `next_day_t2m_max` (city-wise shift of `t2m_max` by -1 day)
-  - City threshold = 95th percentile of `t2m_max` using train data up to `2022-12-31`
-  - `extreme_heat_next_day = 1` if `next_day_t2m_max >= threshold_city`, else `0`
 
 ## Run
 Install dependencies, then run:
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
 python3 -m pip install -r requirements.txt
 python3 scripts/engineer_daily_features.py
 python3 scripts/make_visualizations.py
-python3 scripts/train_models.py
+python3 modeling/train.py
+```
+
+Windows (PowerShell):
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python scripts/engineer_daily_features.py
+python scripts/make_visualizations.py
+python modeling/train.py
 ```
 
 Configuration is hardcoded in `scripts/engineer_daily_features.py`:
 - `INPUT_DIR = Path("data/raw")`
 - `OUTPUT_PATH = Path("data/processed/daily_city_features.csv")`
-- `THRESHOLDS_PATH = Path("data/processed/city_heat_thresholds.csv")`
-- `TRAIN_END_DATE = "2022-12-31"`
 
 ## Visualizations generated
 `scripts/make_visualizations.py` writes:
@@ -61,7 +69,7 @@ Configuration is hardcoded in `scripts/engineer_daily_features.py`:
 - `Visualizations/t2m_max_distribution_with_p95_threshold.png`
 - `Visualizations/key_interactions_extreme_heat.png`
 
-## Modeling setup (`scripts/train_models.py`)
+## Modeling setup (`modeling/train.py`)
 - Time split (chronological, no random split):
   - Train: `2005-01-01` to `2021-12-31`
   - Val: `2022-01-01` to `2023-12-31`
@@ -71,7 +79,7 @@ Configuration is hardcoded in `scripts/engineer_daily_features.py`:
 - Rows with missing lag features or missing next-day label are dropped in-memory only (source CSV unchanged).
 
 ## Training artifacts
-`scripts/train_models.py` writes:
+`modeling/train.py` writes:
 - Models:
   - `artifacts/lgbm_classifier.pkl`
   - `artifacts/xgb_classifier.pkl`

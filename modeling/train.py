@@ -19,21 +19,21 @@ if "MPLCONFIGDIR" not in os.environ:
 import joblib
 
 try:
-    from model_evaluation import (
+    from models import (
         evaluate_split,
         pick_threshold_by_f1,
         plot_calibration,
         plot_feature_importance,
     )
-    from shap_utils import maybe_plot_shap
+    from shap import maybe_plot_shap
 except ImportError:
-    from scripts.model_evaluation import (  # type: ignore
+    from modeling.models import (  # type: ignore
         evaluate_split,
         pick_threshold_by_f1,
         plot_calibration,
         plot_feature_importance,
     )
-    from scripts.shap_utils import maybe_plot_shap  # type: ignore
+    from modeling.shap import maybe_plot_shap  # type: ignore
 
 INPUT_CANDIDATES = [
     Path("data/processed/engineer_daily_features.csv"),

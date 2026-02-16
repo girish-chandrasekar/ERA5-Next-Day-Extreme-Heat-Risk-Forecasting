@@ -1,4 +1,4 @@
-"""Engineer city-day features and next-day extreme heat label from ERA5 hourly files."""
+"""Engineer city-day features and next-day target from ERA5 hourly files."""
 
 from __future__ import annotations
 
@@ -24,8 +24,6 @@ FILE_RE = re.compile(r"^era5_(?P<city>[a-z0-9_]+)_(?P<year>\d{4})_(?P<block>m\d{
 
 INPUT_DIR = Path("data/raw")
 OUTPUT_PATH = Path("data/processed/daily_city_features.csv")
-THRESHOLDS_PATH = Path("data/processed/city_heat_thresholds.csv")
-TRAIN_END_DATE = "2021-12-31"
 
 
 @dataclass(frozen=True)
@@ -205,23 +203,11 @@ def add_calendar(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def add_target_and_label(df: pd.DataFrame, train_end: pd.Timestamp) -> tuple[pd.DataFrame, pd.DataFrame]:
+def add_next_day_target(df: pd.DataFrame) -> pd.DataFrame:
     df = df.sort_values(["city", "date"]).copy()
     g = df.groupby("city", sort=False)
     df["next_day_t2m_max"] = g["t2m_max"].shift(-1)
-
-    train_mask = df["date"] <= train_end
-    thresholds = (
-        df.loc[train_mask]
-        .groupby("city", as_index=False)["t2m_max"]
-        .quantile(0.95)
-        .rename(columns={"t2m_max": "threshold_t2m_max_p95_train"})
-    )
-
-    df = df.merge(thresholds, on="city", how="left")
-    condition = df["next_day_t2m_max"] >= df["threshold_t2m_max_p95_train"]
-    df["extreme_heat_next_day"] = np.where(df["next_day_t2m_max"].isna(), np.nan, condition.astype(int))
-    return df, thresholds
+    return df
 
 
 def process_file(meta: ParsedFile) -> pd.DataFrame:
@@ -238,7 +224,6 @@ def process_file(meta: ParsedFile) -> pd.DataFrame:
 
 def main() -> None:
     files = discover_files(INPUT_DIR)
-    train_end = pd.Timestamp(TRAIN_END_DATE)
 
     per_file = [process_file(meta) for meta in files]
     daily = pd.concat(per_file, ignore_index=True)
@@ -246,17 +231,14 @@ def main() -> None:
 
     daily = add_lags_and_rollings(daily)
     daily = add_calendar(daily)
-    final_df, thresholds = add_target_and_label(daily, train_end=train_end)
+    final_df = add_next_day_target(daily)
     if "city" not in final_df.columns:
         raise ValueError("Expected `city` column is missing from engineered features.")
 
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    THRESHOLDS_PATH.parent.mkdir(parents=True, exist_ok=True)
     final_df.to_csv(OUTPUT_PATH, index=False)
-    thresholds.to_csv(THRESHOLDS_PATH, index=False)
 
     print(f"Wrote features: {OUTPUT_PATH} ({len(final_df)} rows)")
-    print(f"Wrote city thresholds: {THRESHOLDS_PATH} ({len(thresholds)} rows)")
 
 
 if __name__ == "__main__":

@@ -17,13 +17,13 @@
     "n_features": 26
   },
   "data_rows": {
-    "after_drop_missing": 5882,
+    "after_drop_missing": 6336,
     "train": 5128,
-    "val": 452,
-    "test": 302,
+    "val": 604,
+    "test": 604,
     "train_positive_rate": 0.05031201248049922,
-    "val_positive_rate": 0.022123893805309734,
-    "test_positive_rate": 0.059602649006622516
+    "val_positive_rate": 0.04304635761589404,
+    "test_positive_rate": 0.056291390728476824
   },
   "artifacts": {
     "thresholds_csv": "artifacts/thresholds.csv",
@@ -36,28 +36,28 @@
       "feature_importance_plot": "reports/figures/fi_lgbm.png",
       "shap_plot": "reports/figures/shap_lgbm.png",
       "shap_note": null,
-      "decision_threshold": 0.07344265478808573,
+      "decision_threshold": 0.2266904809480833,
       "val_metrics": {
-        "pr_auc": 0.043337288255203,
-        "roc_auc": 0.6109728506787331,
-        "brier_score": 0.02246576244318327,
-        "precision": 0.07142857142857142,
-        "recall": 0.4,
-        "f1": 0.12121212121212122,
-        "positive_rate": 0.022123893805309734,
-        "n_samples": 452
+        "pr_auc": 0.24815655757175242,
+        "roc_auc": 0.8390338035666756,
+        "brier_score": 0.03773689665135456,
+        "precision": 0.34375,
+        "recall": 0.4230769230769231,
+        "f1": 0.3793103448275862,
+        "positive_rate": 0.04304635761589404,
+        "n_samples": 604
       },
       "test_metrics": {
-        "pr_auc": 0.2850149631629051,
-        "roc_auc": 0.8349960876369327,
-        "brier_score": 0.0539823525040117,
-        "precision": 0.2857142857142857,
-        "recall": 0.7777777777777778,
-        "f1": 0.417910447761194,
-        "positive_rate": 0.059602649006622516,
-        "n_samples": 302
+        "pr_auc": 0.2778212558158003,
+        "roc_auc": 0.866640866873065,
+        "brier_score": 0.04599059803835278,
+        "precision": 0.3333333333333333,
+        "recall": 0.47058823529411764,
+        "f1": 0.3902439024390244,
+        "positive_rate": 0.056291390728476824,
+        "n_samples": 604
       },
-      "best_iteration": 1,
+      "best_iteration": 8,
       "model_name": "lightgbm"
     },
     "xgboost": {
@@ -66,26 +66,26 @@
       "feature_importance_plot": "reports/figures/fi_xgb.png",
       "shap_plot": "reports/figures/shap_xgb.png",
       "shap_note": null,
-      "decision_threshold": 0.41369596123695374,
+      "decision_threshold": 0.46682292222976685,
       "val_metrics": {
-        "pr_auc": 0.14782755591232527,
-        "roc_auc": 0.8563348416289592,
-        "brier_score": 0.02613707259297371,
-        "precision": 0.3333333333333333,
-        "recall": 0.3,
-        "f1": 0.3157894736842105,
-        "positive_rate": 0.022123893805309734,
-        "n_samples": 452
+        "pr_auc": 0.3408592324219762,
+        "roc_auc": 0.895195634815012,
+        "brier_score": 0.03818779066205025,
+        "precision": 0.5,
+        "recall": 0.38461538461538464,
+        "f1": 0.43478260869565216,
+        "positive_rate": 0.04304635761589404,
+        "n_samples": 604
       },
       "test_metrics": {
-        "pr_auc": 0.44694484300790877,
-        "roc_auc": 0.8841940532081377,
-        "brier_score": 0.04882027208805084,
-        "precision": 0.42857142857142855,
-        "recall": 0.3333333333333333,
-        "f1": 0.375,
-        "positive_rate": 0.059602649006622516,
-        "n_samples": 302
+        "pr_auc": 0.40242398175244215,
+        "roc_auc": 0.891279669762642,
+        "brier_score": 0.049966927617788315,
+        "precision": 0.35294117647058826,
+        "recall": 0.35294117647058826,
+        "f1": 0.35294117647058826,
+        "positive_rate": 0.056291390728476824,
+        "n_samples": 604
       },
       "best_iteration": -1,
       "model_name": "xgboost"

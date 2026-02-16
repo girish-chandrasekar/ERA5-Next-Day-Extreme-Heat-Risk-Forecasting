@@ -24,7 +24,7 @@ FIG_3_PATH = OUTPUT_DIR / "key_interactions_extreme_heat.png"
 
 
 def _validate_required_columns(df: pd.DataFrame) -> set[str]:
-    required_cols = {"date", "city", "t2m_max", "extreme_heat_next_day"}
+    required_cols = {"date", "city", "t2m_max", "next_day_t2m_max"}
     return required_cols - set(df.columns)
 
 
@@ -74,6 +74,19 @@ def get_city_thresholds(df: pd.DataFrame) -> pd.DataFrame:
         .rename(columns={"t2m_max": "threshold"})
     )
     return thresholds
+
+
+def ensure_extreme_label(df: pd.DataFrame, thresholds: pd.DataFrame) -> pd.DataFrame:
+    if "extreme_heat_next_day" in df.columns:
+        return df
+
+    out = df.copy()
+    threshold_map = dict(zip(thresholds["city"], thresholds["threshold"]))
+    out["threshold_plot"] = out["city"].map(threshold_map)
+    condition = out["next_day_t2m_max"] >= out["threshold_plot"]
+    out["extreme_heat_next_day"] = pd.Series(condition, index=out.index).astype("Int64")
+    out.loc[out["next_day_t2m_max"].isna(), "extreme_heat_next_day"] = pd.NA
+    return out
 
 
 def plot_daily_max_over_time(df: pd.DataFrame, out_dir: Path) -> list[Path]:
@@ -204,6 +217,7 @@ def main() -> None:
 
     df = load_data()
     thresholds = get_city_thresholds(df)
+    df = ensure_extreme_label(df, thresholds)
 
     fig_1_paths = plot_daily_max_over_time(df, OUTPUT_DIR)
     plot_distribution_with_threshold(df, thresholds, FIG_2_PATH)
