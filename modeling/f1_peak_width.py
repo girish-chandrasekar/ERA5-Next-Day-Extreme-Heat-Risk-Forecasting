@@ -129,8 +129,18 @@ def main() -> None:
             print(f"[{model_name}] model file not found: {model_path}")
             continue
 
-        model = joblib.load(model_path)
-        y_prob = model.predict_proba(X_val)[:, 1]
+        loaded = joblib.load(model_path)
+        if isinstance(loaded, dict) and "model" in loaded:
+            base_model = loaded["model"]
+            y_prob_raw = base_model.predict_proba(X_val)[:, 1]
+            calibrator = loaded.get("calibrator")
+            if calibrator is not None:
+                y_prob = calibrator.predict_proba(y_prob_raw.reshape(-1, 1))[:, 1]
+            else:
+                y_prob = y_prob_raw
+        else:
+            y_prob = loaded.predict_proba(X_val)[:, 1]
+
         stats = _peak_stats(y_val, y_prob)
 
         print(f"\n[{model_name}]")

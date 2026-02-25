@@ -10,6 +10,7 @@ from typing import Any
 
 import pandas as pd
 import numpy as np
+from sklearn.linear_model import LogisticRegression
 
 if "MPLCONFIGDIR" not in os.environ:
     mpl_dir = Path(tempfile.gettempdir()) / "matplotlib"
@@ -22,6 +23,7 @@ try:
     from models import (
         evaluate_split,
         pick_threshold_by_f1,
+        pick_threshold_by_target_recall,
         plot_calibration,
         plot_feature_importance,
     )
@@ -30,6 +32,7 @@ except ImportError:
     from modeling.models import (  # type: ignore
         evaluate_split,
         pick_threshold_by_f1,
+        pick_threshold_by_target_recall,
         plot_calibration,
         plot_feature_importance,
     )
@@ -167,7 +170,7 @@ def train_lightgbm(
         raise ImportError("Missing dependency: lightgbm") from exc
 
     model = LGBMClassifier(
-        n_estimators=1500,
+        n_estimators=3000,
         learning_rate=0.03,
         num_leaves=31,
         max_depth=-1,
@@ -178,11 +181,10 @@ def train_lightgbm(
         scale_pos_weight=scale_pos_weight,
     )
     model.fit(
-        X_train,
-        y_train,
+        X_train, y_train,
         eval_set=[(X_val, y_val)],
         callbacks=[
-            early_stopping(stopping_rounds=100, verbose=False),
+            early_stopping(stopping_rounds=300, verbose=False),
             log_evaluation(period=0),
         ],
     )
@@ -197,22 +199,27 @@ def train_xgboost(
     scale_pos_weight: float,
 ):
     try:
-        from xgboost import XGBClassifier
+        from xgboost import XGBClassifier, callback
     except ImportError as exc:  # pragma: no cover - runtime dependency check
         raise ImportError("Missing dependency: xgboost") from exc
 
     model = XGBClassifier(
-        n_estimators=1500,
-        learning_rate=0.03,
-        max_depth=6,
+        n_estimators=5000,
+        learning_rate=0.02,
+        max_depth=5,
+        min_child_weight=2,
+        gamma=0.1,
         subsample=0.9,
         colsample_bytree=0.9,
+        reg_alpha=0.1,
+        reg_lambda=2.0,
         objective="binary:logistic",
-        eval_metric="logloss",
+        eval_metric="aucpr",
         random_state=42,
         tree_method="hist",
+        n_jobs=-1,
         scale_pos_weight=scale_pos_weight,
-        early_stopping_rounds=100,
+        callbacks=[callback.EarlyStopping(rounds=200, save_best=True)],
     )
     model.fit(
         X_train,
@@ -236,18 +243,48 @@ def run_model(
     calibration_path: Path,
     fi_path: Path,
     shap_path: Path,
+    threshold_mode: str = "f1",
+    target_recall: float = 0.5,
+    calibrate_sigmoid: bool = False,
 ) -> dict[str, Any]:
-    p_val = model.predict_proba(X_val)[:, 1]
-    p_test = model.predict_proba(X_test)[:, 1]
+    p_val_raw = model.predict_proba(X_val)[:, 1]
+    p_test_raw = model.predict_proba(X_test)[:, 1]
 
-    chosen_threshold = pick_threshold_by_f1(y_val, p_val)
+    predictor_to_save: Any = model
+    calibrated = False
+    calibration_note: str | None = None
+    p_val = p_val_raw
+    p_test = p_test_raw
+
+    if calibrate_sigmoid:
+        try:
+            calibrator = LogisticRegression(solver="lbfgs")
+            calibrator.fit(p_val_raw.reshape(-1, 1), y_val)
+            p_val = calibrator.predict_proba(p_val_raw.reshape(-1, 1))[:, 1]
+            p_test = calibrator.predict_proba(p_test_raw.reshape(-1, 1))[:, 1]
+            predictor_to_save = {"model": model, "calibrator": calibrator, "method": "platt_sigmoid"}
+            calibrated = True
+        except ValueError as exc:
+            calibration_note = f"sigmoid calibration skipped: {exc}"
+
+    if threshold_mode == "target_recall":
+        chosen_threshold = pick_threshold_by_target_recall(y_val, p_val, target_recall=target_recall)
+    else:
+        chosen_threshold = pick_threshold_by_f1(y_val, p_val)
     metrics_val = evaluate_split(y_val, p_val, chosen_threshold)
     metrics_test = evaluate_split(y_test, p_test, chosen_threshold)
 
-    joblib.dump(model, model_path)
+    joblib.dump(predictor_to_save, model_path)
     plot_calibration(y_val, p_val, y_test, p_test, calibration_path)
     plot_feature_importance(model, list(X_train.columns), fi_path)
     shap_ok, shap_msg = maybe_plot_shap(model, X_train, shap_path)
+
+    best_iteration = int(getattr(model, "best_iteration_", -1))
+    if name == "xgboost":
+        try:
+            best_iteration = int(model.get_booster().best_iteration)
+        except Exception:
+            pass
 
     return {
         "model_path": str(model_path),
@@ -256,10 +293,13 @@ def run_model(
         "shap_plot": str(shap_path) if shap_ok else None,
         "shap_note": None if shap_ok else shap_msg,
         "decision_threshold": chosen_threshold,
+        "threshold_mode": threshold_mode,
         "val_metrics": metrics_val,
         "test_metrics": metrics_test,
-        "best_iteration": int(getattr(model, "best_iteration_", -1)),
+        "best_iteration": best_iteration,
         "model_name": name,
+        "is_calibrated": calibrated,
+        "calibration_note": calibration_note,
     }
 
 
@@ -300,6 +340,9 @@ def main() -> None:
         calibration_path=CAL_LGBM_PATH,
         fi_path=FI_LGBM_PATH,
         shap_path=SHAP_LGBM_PATH,
+        threshold_mode="target_recall",
+        target_recall=0.5,
+        calibrate_sigmoid=True,
     )
     xgb_results = run_model(
         name="xgboost",
@@ -314,6 +357,9 @@ def main() -> None:
         calibration_path=CAL_XGB_PATH,
         fi_path=FI_XGB_PATH,
         shap_path=SHAP_XGB_PATH,
+        threshold_mode="target_recall",
+        target_recall=0.5,
+        calibrate_sigmoid=True,
     )
 
     thresholds.to_csv(THRESHOLDS_PATH, index=False)

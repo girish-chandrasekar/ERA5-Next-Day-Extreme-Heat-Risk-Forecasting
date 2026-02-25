@@ -30,7 +30,46 @@ def _safe_metric(func, *args, **kwargs) -> float | None:
         return None
 
 
-def pick_threshold_by_f1(y_true: pd.Series, y_prob: np.ndarray) -> float:
+def pick_threshold_on_grid_by_f1(
+    y_true: pd.Series,
+    y_prob: np.ndarray,
+    grid: np.ndarray = None,
+) -> float:
+    if y_true.nunique() < 2:
+        return 0.5
+    if grid is None:
+        grid = np.linspace(0.01, 0.99, 99)
+
+    best_t, best_f1 = 0.5, -1.0
+    for t in grid:
+        y_pred = (y_prob >= t).astype(int)
+        tp = ((y_pred == 1) & (y_true == 1)).sum()
+        fp = ((y_pred == 1) & (y_true == 0)).sum()
+        fn = ((y_pred == 0) & (y_true == 1)).sum()
+
+        precision = tp / (tp + fp + 1e-12)
+        recall = tp / (tp + fn + 1e-12)
+        f1 = 2 * precision * recall / (precision + recall + 1e-12)
+
+        if f1 > best_f1:
+            best_f1, best_t = f1, float(t)
+    return best_t
+
+
+def pick_threshold_by_f1(
+    y_true: pd.Series,
+    y_prob: np.ndarray,
+    grid: np.ndarray = None,
+) -> float:
+    """Backward-compatible alias used by training pipeline."""
+    return pick_threshold_on_grid_by_f1(y_true=y_true, y_prob=y_prob, grid=grid)
+
+
+def pick_threshold_by_target_recall(
+    y_true: pd.Series,
+    y_prob: np.ndarray,
+    target_recall: float = 0.5,
+) -> float:
     if y_true.nunique() < 2:
         return 0.5
 
@@ -38,9 +77,20 @@ def pick_threshold_by_f1(y_true: pd.Series, y_prob: np.ndarray) -> float:
     if len(thresholds) == 0:
         return 0.5
 
-    f1_values = 2 * precision[:-1] * recall[:-1] / np.clip(precision[:-1] + recall[:-1], 1e-12, None)
-    best_idx = int(np.nanargmax(f1_values))
-    return float(thresholds[best_idx])
+    p = precision[:-1]
+    r = recall[:-1]
+
+    candidates = np.where(r >= target_recall)[0]
+    if candidates.size > 0:
+        # Pick max precision among candidates; break ties by higher threshold
+        best_p = np.max(p[candidates])
+        best = candidates[p[candidates] == best_p]
+        idx = int(best[np.argmax(thresholds[best])])
+        return float(thresholds[idx])
+
+    # If target recall is impossible, pick the max recall point.
+    idx = int(np.argmax(r))
+    return float(thresholds[idx])
 
 
 def evaluate_split(y_true: pd.Series, y_prob: np.ndarray, threshold: float) -> dict[str, float | None]:
