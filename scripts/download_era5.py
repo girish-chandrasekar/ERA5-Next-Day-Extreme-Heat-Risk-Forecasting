@@ -28,7 +28,7 @@ VARIABLES = [
 CITIES = [
     {"label": "Brisbane", "city_key": "brisbane", "area": [-27.20, 152.80, -27.70, 153.30]},
 #    {"label": "Melbourne", "city_key": "melbourne", "area": [-37.50, 144.50, -38.30, 145.50]},
-#    {"label": "Sydney", "city_key": "sydney", "area": [-33.60, 150.80, -34.20, 151.40]},
+    {"label": "Sydney", "city_key": "sydney", "area": [-33.60, 150.80, -34.20, 151.40]},
 ]
 
 # two downloads per year: Jan-Mar and Nov-Dec
